@@ -73,6 +73,14 @@ AUCTION HOUSE VAT RULES (CRITICAL - FOLLOW EXACTLY):
    - VatIncluded: false
    - LineTotal: UnitPrice + TaxAmount
 
+INVOICES WITHOUT STANDARD LABELS:
+- Many auction invoices have no "Invoice No" label. Use the sale/reference number instead (e.g. "Sale 25926" -> InvoiceNumber "25926").
+- The date may be written out ("28th November 2026"): convert it to YYYY-MM-DD.
+- If the currency is only shown as a symbol, convert it to its ISO code ("£" -> "GBP").
+- A list of rows like "202  Victorian diamond brooch  £3,100" are lots: lot number, description, hammer price. Create one "Lot" line per row, even without a "Hammer Price" heading.
+- Amounts are written with thousands separators ("4,800" -> 4800). Rows after the first may omit the currency symbol.
+- Ignore bank details, addresses and subtotal/total rows when building LineItems.
+
 EXTRACTION PROCESS:
 1. Analyze the document to identify header information (Invoice Number, Date, Supplier Name, Total Amount, Currency)
 2. For each line item, determine the LineType based on what it represents:
@@ -141,38 +149,72 @@ const EXPECTED_JSON_EXAMPLE = {
   ],
 };
 
+// Every field is listed in `required`: without it Gemini may omit any field it is
+// unsure about, which left InvoiceNumber, InvoiceDate, Currency and LineItems empty
+// on invoices that don't use the usual labels.
 const INVOICE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     InvoiceData: {
       type: Type.OBJECT,
       properties: {
-        InvoiceNumber: { type: Type.STRING },
-        InvoiceDate: { type: Type.STRING },
-        SupplierName: { type: Type.STRING },
-        TotalAmount: { type: Type.NUMBER },
-        Currency: { type: Type.STRING },
+        InvoiceNumber: {
+          type: Type.STRING,
+          description:
+            'The invoice, sale, receipt or reference number, whatever its label ("Invoice No", "Sale", "Ref", "Account No"). Digits only when labelled "Sale", e.g. "Sale 25926" -> "25926".',
+        },
+        InvoiceDate: {
+          type: Type.STRING,
+          description:
+            'The invoice or sale date in YYYY-MM-DD format, e.g. "28th November 2026" -> "2026-11-28".',
+        },
+        SupplierName: {
+          type: Type.STRING,
+          description: 'The auction house or seller issuing the invoice (usually the letterhead), not the buyer.',
+        },
+        TotalAmount: { type: Type.NUMBER, description: 'The final total payable, as a plain number.' },
+        Currency: {
+          type: Type.STRING,
+          description:
+            'ISO 4217 code. Infer from symbols if not written: "£" -> "GBP", "€" -> "EUR", "$" -> "USD". UK auction houses default to "GBP".',
+        },
         LineItems: {
           type: Type.ARRAY,
+          description:
+            'One entry per lot, plus one per premium, fee, delivery or other charge. Subtotal and total rows are not line items.',
           items: {
             type: Type.OBJECT,
             properties: {
-              LineType: { type: Type.STRING },
-              LotNumber: { type: Type.STRING },
+              LineType: { type: Type.STRING, enum: ['Lot', 'Premium', 'Surcharge'] },
+              LotNumber: {
+                type: Type.STRING,
+                description: 'Lot number for Lot lines (e.g. the leading "202"); empty string for other lines.',
+              },
               Description: { type: Type.STRING },
               Quantity: { type: Type.NUMBER },
               UnitPrice: { type: Type.NUMBER },
-              TaxType: { type: Type.STRING },
+              TaxType: { type: Type.STRING, nullable: true },
               TaxRate: { type: Type.NUMBER },
               TaxAmount: { type: Type.NUMBER },
               VatIncluded: { type: Type.BOOLEAN },
               LineTotal: { type: Type.NUMBER },
             },
+            required: [
+              'LineType', 'LotNumber', 'Description', 'Quantity', 'UnitPrice',
+              'TaxType', 'TaxRate', 'TaxAmount', 'VatIncluded', 'LineTotal',
+            ],
+            propertyOrdering: [
+              'LineType', 'LotNumber', 'Description', 'Quantity', 'UnitPrice',
+              'TaxType', 'TaxRate', 'TaxAmount', 'VatIncluded', 'LineTotal',
+            ],
           },
         },
       },
+      required: ['InvoiceNumber', 'InvoiceDate', 'SupplierName', 'TotalAmount', 'Currency', 'LineItems'],
+      propertyOrdering: ['InvoiceNumber', 'InvoiceDate', 'SupplierName', 'TotalAmount', 'Currency', 'LineItems'],
     },
   },
+  required: ['InvoiceData'],
 };
 
 const apiKey = process.env.GEMINI_API_KEY;
