@@ -207,10 +207,25 @@ app.post('/upload-bill', upload.single('invoiceFile'), async function (req, res)
       });
    }
    
+   // Refresh the access token only when it has expired. Xero rotates refresh
+   // tokens, and when the refresh token itself is gone (unused for 60 days or
+   // revoked) the only fix is to reconnect, so say that instead of a generic error.
    try {
-      // Refresh token if needed
-      await xero.refreshToken();
-      
+      if (xero.readTokenSet().expired()) {
+         tokenSet = await xero.refreshToken();
+      }
+   } catch (refreshErr) {
+      console.error('❌ Xero token refresh failed:', refreshErr.message || refreshErr);
+      tokenSet = null;
+      activeTenantId = null;
+      return res.status(401).json({
+         error: 'Your Xero connection has expired. Please reconnect to Xero and try again.',
+         details: refreshErr.message || String(refreshErr),
+         needsAuth: true
+      });
+   }
+
+   try {
       // Normalize dates to ISO format (YYYY-MM-DD) for Xero API compatibility
       const normalizedDateString = formatDateForXero(billData.DateString);
       const normalizedDueDateString = formatDateForXero(billData.DueDateString);

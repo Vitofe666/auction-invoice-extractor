@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { uploadBillToXero, checkXeroConnection } from '../services/xeroService';
+import { uploadBillToXero, checkXeroConnection, XeroAuthError } from '../services/xeroService';
 import type { InvoiceData } from '../types';
 import { ExternalLinkIcon, CheckCircleIcon } from './icons';
 import Loader from './Loader';
@@ -37,6 +37,10 @@ const XeroIntegration: React.FC<XeroIntegrationProps> = ({ invoiceData, original
       const successMessage = await uploadBillToXero(invoiceData, accountCode, originalFile);
       setStatusMessage({ type: 'success', text: successMessage });
     } catch (err) {
+      // Expired Xero login: show the "Connect to Xero" button again.
+      if (err instanceof XeroAuthError) {
+        setIsConnected(false);
+      }
       setStatusMessage({ type: 'error', text: err instanceof Error ? err.message : 'An unknown error occurred.' });
     } finally {
       setIsLoading(false);

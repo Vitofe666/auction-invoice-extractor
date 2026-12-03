@@ -161,6 +161,14 @@ const mapToXeroBill = (invoiceData: InvoiceData, accountCode: string): XeroBill 
   };
 };
 
+/** Thrown when the backend's Xero login has expired and the user must reconnect. */
+export class XeroAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'XeroAuthError';
+  }
+}
+
 /**
  * Sends the formatted bill data to our backend proxy, which then uploads it to Xero.
  * @param invoiceData The extracted data from the invoice.
@@ -209,7 +217,12 @@ export const uploadBillToXero = async (invoiceData: InvoiceData, accountCode: st
       }
     }
     
-    throw new Error(result.error || "Failed to upload bill via proxy.");
+    if (result.needsAuth) {
+      throw new XeroAuthError(result.error || "Your Xero connection has expired. Please reconnect to Xero.");
+    }
+
+    const message = typeof result.error === 'string' ? result.error : "Failed to upload bill via proxy.";
+    throw new Error(result.details ? `${message}: ${result.details}` : message);
   }
 
   return `${result.message} (Invoice #: ${invoiceData.InvoiceNumber})`;
