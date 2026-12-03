@@ -64,9 +64,18 @@ AUCTION HOUSE VAT RULES (CRITICAL - FOLLOW EXACTLY):
    - VatIncluded: false
    - LineTotal: exactly the UnitPrice (no VAT added)
 
-3. **ALL OTHER CHARGES (PLUS VAT - 20%)**:
+3. **DELIVERY / POSTAGE (VAT EXEMPT)**:
+   - LineType: "Surcharge"
+   - Description contains: "Delivery", "Special Delivery", "Postage", "Shipping", "Carriage", "Courier", "P&P"
+   - TaxType: null
+   - TaxRate: 0
+   - TaxAmount: 0
+   - VatIncluded: false
+   - LineTotal: exactly the UnitPrice (no VAT added)
+
+4. **ALL OTHER CHARGES (PLUS VAT - 20%)**:
    - LineType: "Surcharge" or any other type
-   - Description: "Live Bidding Surcharge", "Postage", "Packing", "Insurance", "Commission", etc.
+   - Description: "Live Bidding Surcharge", "Packing", "Insurance", "Commission", etc. (NOT delivery or postage - see rule 3)
    - TaxType: "VAT"
    - TaxRate: 20
    - TaxAmount: UnitPrice × 0.20
@@ -86,7 +95,7 @@ EXTRACTION PROCESS:
 2. For each line item, determine the LineType based on what it represents:
    - "Lot" = the actual auction item/hammer price
    - "Premium" = buyers premium
-   - "Surcharge" = any additional charges (postage, packing, live bidding fees, etc.)
+   - "Surcharge" = any additional charges (delivery, postage, packing, live bidding fees, etc.)
 3. Apply the VAT rules above based on the LineType and Description
 4. Ensure mathematical accuracy: LineTotal = UnitPrice + TaxAmount
 5. Double-check that VAT exempt items have TaxAmount = 0 and LineTotal = UnitPrice
